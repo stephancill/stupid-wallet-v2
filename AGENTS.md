@@ -182,6 +182,7 @@ useful, use points rather than days or weeks.
 - Keep credentialed, Safari lifecycle, and physical-device tests separate from ordinary
   unit tests.
 - Always reinstall and launch on the preferred iOS simulator after changing iOS app code.
+- In a cloud session or on any Linux machine without a Mac, set up the toolchain, SDKs and simulator first by following [stupid-app's "Claude Code cloud sessions and CI" instructions](https://github.com/stephancill/stupid-app-cli#claude-code-cloud-sessions-and-ci), then check changes on the simulator with `stupidsim` (`stupidsim ui-tree booted`, `tap --verify`, `screenshot`).
 - Prove Safari popup and LocalAuthentication behavior on a physical device before
   claiming the signing flow works while Safari remains foregrounded.
 - Prove migration by upgrading a real old-version installation; a synthetic keychain
