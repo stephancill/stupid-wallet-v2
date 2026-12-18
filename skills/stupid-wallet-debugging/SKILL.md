@@ -423,6 +423,11 @@ idb ui swipe 200 800 200 500 --duration 0.5 --udid <udid>
 - For `eth_signTypedData_v4`, decode standard `[address, jsonString]` params and test the
   exact EIP-712 digest independently. Avoid host `Int` for `uintN`; EIP-712 permits full
   256-bit values and must enforce the declared width.
+- "Invalid persisted request parameters" (-32602) at approval means preparation and the
+  summary accepted the record but `RequestExecutor.signableDigest` threw. That catch hides
+  the underlying error, so compare the persisted params against what the executor parses
+  (for `personal_sign`, `PersonalSignMessage.bytes`). A plain-text SIWE message sent
+  without hex encoding was one such case.
 - Authentication cancellation and invalid signing parameters are different failures. A
   fresh `.userPresence` keychain read should happen exactly once for each signature.
 - If one installation exposes a per-app Face ID control in Settings and another does not, inspect

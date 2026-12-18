@@ -137,11 +137,9 @@ public enum ApprovalSummary {
 
   private static func messageDisplay(_ params: JSONValue) -> String {
     guard case .array(let a) = params, a.count >= 2,
-      case .string(let hex) = a[0]
+      case .string(let message) = a[0]
     else { return "Unavailable" }
-    let cleaned = hex.hasPrefix("0x") ? String(hex.dropFirst(2)) : hex
-    guard let bytes = Hex.data(cleaned) else { return hex }
-    return String(data: Data(bytes), encoding: .utf8) ?? hex
+    return PersonalSignMessage.display(message)
   }
 
   private static func typedDomain(_ params: JSONValue) -> String {

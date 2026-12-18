@@ -324,6 +324,80 @@ struct ApprovalTests {
     #expect(summary?.rows.contains { $0.label == "Message" && $0.value == message } == true)
   }
 
+  @Test("personal_sign message bytes follow MetaMask normalization (vectors from cast)")
+  func personalSignMessageVectors() throws {
+    // Expected digests from `cast hash-message`, which hashes its argument as UTF-8 text.
+    let vectors: [(param: String, digest: String)] = [
+      (
+        "Sign in with Ethereum to Example",
+        "a9e87210a7b905a977b1c287dd44d47d1ef0e9ab039b73e62d77907860322824"
+      ),
+      // Unprefixed hex-looking text is text, not bytes.
+      ("cafe", "604cc608c481523b847d6854ded764272ef8672a8e400a963b9f78dbbadc9cb9"),
+      // 0x-prefixed params are hex bytes: 0x4869 is "Hi".
+      ("0x4869", "eda8711b921b770df62e222b5d66b947fa4518d50f5684bcdbc762df18f74c6b"),
+    ]
+    for vector in vectors {
+      let bytes = try #require(PersonalSignMessage.bytes(vector.param))
+      #expect(Hex.encode(MessageHash.eip191(message: Data(bytes))) == vector.digest)
+    }
+    #expect(PersonalSignMessage.bytes("0x123") == nil)
+    #expect(PersonalSignMessage.bytes("0xzz") == nil)
+    #expect(PersonalSignMessage.display("0x4869") == "Hi")
+    #expect(PersonalSignMessage.display("cafe") == "cafe")
+    #expect(PersonalSignMessage.display("0xff") == "0xff")
+  }
+
+  @Test("personal_sign with a plain-text message signs its UTF-8 bytes")
+  func plainTextPersonalSign() async throws {
+    let context = try await accountPolicyService()
+    let message = """
+      dapp.example wants you to sign in with your Ethereum account:
+      \(context.first)
+
+      Sign in with Ethereum to Example
+
+      URI: https://dapp.example
+      Version: 1
+      Chain ID: 137
+      Nonce: abcdefgh12345678
+      Issued At: 2026-01-01T00:00:00.000Z
+      """
+    let id = try await context.service.prepare(
+      method: "personal_sign",
+      params: .array([.string(message), .string(context.first)]),
+      origin: "https://one.example", profileID: "profile-a")
+    let summary = try await context.service.summarize(request: id, profileID: "profile-a")
+    #expect(summary?.rows.contains { $0.label == "Message" && $0.value == message } == true)
+    let record = try #require(await context.service.store.record(id))
+    let result = try await context.service.approve(request: id, profileID: "profile-a")
+    let signature = try #require(result.stringValue.flatMap(Hex.data))
+    let digest = try RequestExecutor.signableDigest(for: record)
+    #expect(digest == MessageHash.eip191(message: Data(message.utf8)))
+    let recovered = try #require(
+      try EthereumSigner.recoverAddress(digest: digest, signature: signature))
+    #expect(recovered.caseInsensitiveCompare(context.first) == .orderedSame)
+  }
+
+  @Test("personal_sign with malformed 0x hex still fails as invalid params")
+  func malformedHexPersonalSign() async throws {
+    let context = try await accountPolicyService()
+    let id = try await context.service.prepare(
+      method: "personal_sign",
+      params: .array([.string("0x123"), .string(context.first)]),
+      origin: "https://one.example", profileID: "profile-a")
+    do {
+      _ = try await context.service.approve(request: id, profileID: "profile-a")
+      Issue.record("approve should fail for odd-length hex")
+    } catch WalletError.rpc(let error) {
+      guard case .object(let fields) = error else {
+        Issue.record("expected an RPC error object")
+        return
+      }
+      #expect(fields["code"] == .number(-32602))
+    }
+  }
+
   @Test("eth_signTypedData_v4 accepts the standard [address, jsonString] params")
   func standardTypedDataParams() async throws {
     let svc = service()

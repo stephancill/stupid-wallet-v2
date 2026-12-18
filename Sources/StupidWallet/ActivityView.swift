@@ -308,10 +308,8 @@ import SwiftUI
     }
 
     private func displaySignedMessage(_ value: String, method: String) -> String {
-      guard method.lowercased() == "personal_sign", let bytes = Hex.data(value),
-        let decoded = String(bytes: bytes, encoding: .utf8)
-      else { return value }
-      return decoded
+      guard method.lowercased() == "personal_sign" else { return value }
+      return PersonalSignMessage.display(value)
     }
   }
 

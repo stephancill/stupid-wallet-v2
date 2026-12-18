@@ -10,6 +10,24 @@ public enum ApprovalError: Error, Sendable {
 /// approval kind. No key material and no side effects. This is the single native owner
 /// of "what exactly gets signed and what is returned" so the popup's params can never be
 /// interpreted as the signing input.
+/// The single rule for turning a `personal_sign` message param into the bytes that are
+/// signed and displayed. It matches MetaMask's normalization: a `0x`-prefixed string is
+/// hex-encoded bytes and must be valid hex; any other string is signed as its UTF-8 bytes.
+/// Many dapps (for example SIWE sign-ins) send the plain message text.
+public enum PersonalSignMessage {
+  public static func bytes(_ message: String) -> [UInt8]? {
+    if message.hasPrefix("0x") { return Hex.data(message) }
+    return Array(message.utf8)
+  }
+
+  /// Human-readable form: the UTF-8 text when the bytes decode, otherwise the raw param.
+  public static func display(_ message: String) -> String {
+    guard let bytes = bytes(message), let text = String(bytes: bytes, encoding: .utf8)
+    else { return message }
+    return text
+  }
+}
+
 public enum RequestExecutor {
   /// The 32-byte digest the account key must sign for a request kind.
   public static func signableDigest(for request: WalletPendingRequest) throws -> [UInt8] {
@@ -82,12 +100,13 @@ public enum RequestExecutor {
 
   // MARK: message
 
-  /// params = [messageHex, address] (standard EIP-1193 `personal_sign` order, as sent by
-  /// viem/wagmi and MetaMask). The message is the first element, a hex-encoded string.
+  /// params = [message, address] (standard EIP-1193 `personal_sign` order, as sent by
+  /// viem/wagmi and MetaMask). The message is the first element; see `PersonalSignMessage`
+  /// for how it becomes bytes.
   private static func selfMessage(_ params: JSONValue) throws -> Data {
     guard case .array(let array) = params, array.count >= 2,
-      case .string(let hex) = array[0],
-      let bytes = Hex.data(hex)
+      case .string(let message) = array[0],
+      let bytes = PersonalSignMessage.bytes(message)
     else { throw ApprovalError.badParams }
     return Data(bytes)
   }

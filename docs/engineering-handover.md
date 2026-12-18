@@ -403,7 +403,10 @@ standard-params work:
   short-circuit to the account when a grant exists, and `wallet_disconnect` revokes it.
   Native actions: `isConnected`, `listSites`, `disconnectSite`.
 - Native handling accepts standard EIP-1193 params throughout: `personal_sign` as
-  `[messageHex, address]`, `eth_signTypedData_v4` as `[address, jsonString]` (unwrapped to
+  `[message, address]`, where a `0x`-prefixed message is hex bytes (and must be valid hex)
+  and any other string is signed as its UTF-8 bytes, matching MetaMask
+  (`PersonalSignMessage` is the single rule for signing, the approval summary and
+  Activity), `eth_signTypedData_v4` as `[address, jsonString]` (unwrapped to
   the EIP-712 object), and add/switch chain methods as `[chainObject]` reading the standard
   `chainId` key.
 - Error mapping in `SafariWebExtensionHandler` covers not-found (4100), already-consumed/

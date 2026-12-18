@@ -10509,3 +10509,49 @@ Verification:
   every installed Chromium-family browser from a known directory list, report which browsers were
   registered, and surface a specific error when the helper cannot be reached. Browsers other than
   Google Chrome would be documented as registered but untested.
+
+## 2026-12-19 — Plain-text personal_sign messages
+
+### Investigation
+
+- Signing in to a public donation dapp failed after tapping Sign with "Invalid persisted request
+  parameters". The dapp sends its Sign-In with Ethereum message to `personal_sign` as plain text, not
+  hex. The approval summary fell back to showing the raw string, but the executor required hex, so
+  `signableDigest` threw `badParams` and the approval catch mapped it to -32602 and failed the record.
+
+### Changes
+
+- `PersonalSignMessage` in `ApprovalExecutor.swift` defines how a `personal_sign` message param
+  becomes bytes, matching MetaMask: a `0x`-prefixed string is hex and must be valid; any other string
+  is its UTF-8 bytes. Signing, the approval summary and the Activity detail all use it, so the
+  reviewed text is exactly what is signed.
+- Unprefixed hex-looking text (for example `cafe`) is now text; previously the display decoded it as
+  hex. No signing behaviour changed for `0x`-prefixed messages.
+
+### Verification
+
+- New `ApprovalTests`: EIP-191 digests for UTF-8 and hex messages match `cast hash-message`; a
+  plain-text SIWE-style message prepares, displays unchanged and signs with the recovered signer equal
+  to the account; malformed `0x` hex still fails with -32602.
+- `swift test`: 452 tests; the only failures are the two expired-request tests and
+  `ClearSigningTests.testOfflineRegistryServiceDecodesTransfer`, which fail identically on the previous
+  commit. `node --test Tests/JavaScript/*.test.mjs`: 44 pass (after `bun install --frozen-lockfile`
+  in `ChromeExtension/`).
+- `stupid-app build` succeeded; reinstalled and launched on a simulator.
+
+### Release
+
+- Build 118 already existed in App Store Connect, so `release new-build` selected 119 and
+  `release bump --build-number 119` synchronized both Apple bundles at 1.0.0 (119).
+- `release preflight`: READY; `stupid-app doctor`: 0 failures, 0 warnings.
+- `release archive`: IPA SHA-256 `cd72ff05bcf207b7b38621062bd10b7619c1e2752815431c4f528022dce73a06`.
+- `release upload --wait`: processing `VALID`. `release external-beta` against the existing External
+  group with a public What to Test note: beta review `APPROVED`; `release status --live` reports
+  external `IN_BETA_TESTING`.
+
+### Follow-up
+
+- The approval catch still replaces every executor error with one generic message; logging the
+  underlying error would have shortened this investigation.
+- Physical-device acceptance of build 119 against the dapp was not run.
+
